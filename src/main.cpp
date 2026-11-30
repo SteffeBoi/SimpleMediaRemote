@@ -5,6 +5,8 @@
 namespace {
 
 constexpr unsigned long debounceDelayMs = 35;
+constexpr uint8_t disconnectedLedPin = 0;
+constexpr uint8_t connectedLedPin = 1;
 
 struct Button {
   uint8_t pin;
@@ -34,17 +36,42 @@ class MediaRemoteKeyboard : public BleKeyboard {
 
 MediaRemoteKeyboard bleKeyboard("Simple Remote", "Simple Media");
 
+constexpr int ledBrightness = 20;
+int lastDisconnectedLedValue = -1;
+int lastConnectedLedValue = -1;
+
+void analogWriteIfChanged(uint8_t pin, int value, int &lastValue) {
+  if (value != lastValue) {
+    analogWrite(pin, value);
+    lastValue = value;
+  }
+}
+
+void updateConnectionLeds() {
+  const bool connected = bleKeyboard.isConnected();
+  analogWriteIfChanged(disconnectedLedPin, connected ? 0 : ledBrightness,
+                       lastDisconnectedLedValue);
+  analogWriteIfChanged(connectedLedPin, connected ? ledBrightness : 0,
+                       lastConnectedLedValue);
+}
+
 }  // namespace
 
 void setup() {
+  pinMode(disconnectedLedPin, OUTPUT);
+  pinMode(connectedLedPin, OUTPUT);
+
   for (const Button &button : buttons) {
     pinMode(button.pin, INPUT_PULLUP);
   }
 
+  updateConnectionLeds();
   bleKeyboard.begin();
 }
 
 void loop() {
+  updateConnectionLeds();
+
   const unsigned long now = millis();
 
   for (Button &button : buttons) {
